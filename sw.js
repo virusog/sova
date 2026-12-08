@@ -1,5 +1,5 @@
-const CACHE='sova-pwa-v2';
-const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png'];
+const CACHE='sova-pwa-v3-editorial';
+const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png','./editorial.css','./assets/hero.webp','./assets/mood0.webp','./assets/mood1.webp','./assets/jewel0.webp','./assets/jewel1.webp','./assets/jewel2.webp','./assets/jewel3.webp'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
 });
