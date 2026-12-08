@@ -1,25 +1,7 @@
-# SOVA — Taste Discovery
+# 143 — это хороший знак!
 
-Статический PWA-прототип персонального подбора украшений. 32 эстетических стимула, 8 аудиофрагментов, 100 демонстрационных украшений и коллаборативная фильтрация kNN на 800 синтетических профилях.
+PWA / Telegram Mini App prototype. Brand: concept #1 from pr_143.pdf. The user-facing demo follows the visual swipe flow, catalog, cart, mock checkout, order history, profile, and support placeholder.
 
-## Веб-приложение и PWA
+Telegram bot: bot.py, Python standard library only. Run in a private always-on worker with BOT_TOKEN, PRIVACY_URL (approved privacy policy), MINI_APP_URL (optional). Set the BotFather Menu Button to the GitHub Pages URL. No token is stored in this repository. The bot is a demo entry point and does not yet persist consent, user registration, mood, or notifications.
 
-GitHub Pages: https://virusog.github.io/sova/
-
-- Android / Chrome: «Установить приложение» или «Добавить на главный экран».
-- iPhone / Safari: «Поделиться» → «На экран Домой».
-- После первой успешной онлайн-загрузки оболочка и весь встроенный каталог доступны офлайн.
-- Ответы и избранное хранятся локально в браузере; общая база пользователей пока отсутствует.
-
-## Telegram Mini App
-
-Клиент подключает официальный Telegram WebApp SDK и вызывает ready/expand, когда запущен в Telegram. Для входа из бота:
-
-1. Создать бота в @BotFather (если бота ещё нет).
-2. В @BotFather открыть настройки бота → Menu Button (или /setmenubutton).
-3. Указать адрес GitHub Pages и текст кнопки «Подобрать украшения».
-4. Открыть бота в Telegram и нажать кнопку.
-
-Для автоматического приветствия на /start и серверной регистрации понадобится обработчик бота с серверным хранением токена. Проверять Telegram initData должен сервер; текущий MVP не использует данные Telegram для авторизации.
-
-Логотип SOVA в PWA временный. Названия брендов, цены, тестовые изображения и пользовательские профили демонстрационные.
+The free-text query uses local rules, not an AI model. Checkout is entirely simulated, and test orders remain local. Catalog, ratings matrix and product imagery are synthetic. Real warehouse, payments, delivery, admin, support, referrals, notifications and validated Telegram authentication require a backend. No live personal data collection or payment.

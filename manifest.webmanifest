@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "SOVA — Taste Discovery",
-  "short_name": "SOVA",
+  "name": "143 — Это хороший знак!",
+  "short_name": "143",
   "description": "Персональный подбор украшений через искусство, музыку и визуальный вкус.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6f4ef",
-  "theme_color": "#f6f4ef",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": [
     "lifestyle",
     "shopping"
