@@ -9,3 +9,6 @@
 .is-telegram .bottom-nav{padding-bottom:max(12px,env(safe-area-inset-bottom),var(--tg-bottom,0px))}
 .question-actions{gap:12px}.question-actions button{white-space:normal}
 .sync-status{font-size:11px;color:var(--muted);margin:8px 0}
+
+/* Bot's first touches, readable as messages without pretending to be a live chat. */
+.intro{margin-inline:auto}.intro-messages{display:grid;gap:12px;margin:22px 0}.intro-message{margin:0;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:0 16px 16px 16px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}.intro-message:last-child{background:#efeae2;border-color:#efeae2}.intro .question-actions{display:grid;gap:12px;margin-top:22px}.intro .demo-note{font-size:12px;line-height:1.6}#replay-intro{display:block;margin-top:24px}

@@ -5,20 +5,38 @@
   const live=typeof apiBase==='string';
   let config=null, allowed=!live, loading=live, error='';
   let revision=0, syncing=false, hydrated=false, timer, lastSaved='', syncNote='';
-  let demoStarted=read('143-intro-seen',false);
+  let introSeen=read('143-bot-intro-v1',false), replayIntro=false;
   const tg=window.Telegram?.WebApp;
   function button(label,action,primary=true){
     const b=document.createElement('button');b.className=primary?'primary':'secondary';
     b.textContent=label;b.onclick=action;return b;
   }
+  // Default copy mirrors backend/store/management/commands/seed.py.
+  // Live installations use edited bot texts from /api/config/ instead.
+  const introDefaults={
+    greeting:'Привет! Я помогу подобрать украшения под твои предпочтения.',
+    selection_explanation:'Я буду показывать стили, интерьеры, цвета и текстуры. Отмечай, что нравится: по этим ответам подберём украшения.',
+    selection_options:'Как будем подбирать украшения?',
+    go_to_selection_button:'Перейти к подбору украшений',
+    know_what_i_want_button:'Я знаю, чего хочу'
+  };
+  const introText=key=>config?.texts?.[key]||introDefaults[key];
   function welcome(){
     if(window.SovaApi)window.SovaApi.ready=false;
-    app.innerHTML='<section class="question"><span class="eyebrow">143 — это хороший знак!</span><h2>Украшения, которые откликаются вам</h2><p>Отмечайте понравившиеся стили, цвета, интерьеры и текстуры. По вашим ответам мы предложим украшения. Или опишите, что вы ищете.</p><div id="intro-status" role="status"></div><div class="question-actions" id="intro-actions"></div></section>';
+    app.innerHTML='<section class="question intro"><span class="eyebrow">143 — это хороший знак!</span><h2 tabindex="-1">Давай знакомиться</h2><div class="intro-messages" aria-label="Приветствие помощника"></div><div id="intro-status" role="status"></div><div class="question-actions" id="intro-actions"></div></section>';
+    const messages=app.querySelector('.intro-messages');
+    for(const key of ['greeting','selection_explanation','selection_options']){
+      // Consent copy is shown only with the actual live documents and consent button.
+      if(key!=='greeting'&&live&&!allowed)continue;
+      const p=document.createElement('p');p.className='intro-message';
+      p.textContent=(key==='greeting'&&(!live||allowed))?introDefaults.greeting:introText(key);
+      messages.append(p);
+    }
     const status=document.getElementById('intro-status'),actions=document.getElementById('intro-actions');
-    if(!live){
-      status.innerHTML='<p class="demo-note">Сейчас это демонстрация: каталог вымышленный, покупки недоступны. Предпочтения сохраняются только в этом браузере. Регистрация и сбор согласий ещё не включены.</p>';
-      const start=mode=>{demoStarted=true;write('143-intro-seen',true);go(mode)};
-      actions.append(button('Перейти к подбору украшений',()=>start('test')),button('Я знаю, чего хочу',()=>start('query'),false));
+    if(!live||allowed){
+      if(!live)status.innerHTML='<p class="demo-note">Сейчас это демонстрация: каталог вымышленный, покупки недоступны. Предпочтения сохраняются только в этом браузере. Регистрация и сбор согласий ещё не включены.</p>';
+      const start=mode=>{introSeen=true;replayIntro=false;write('143-bot-intro-v1',true);write('143-intro-seen',true);go(mode)};
+      actions.append(button(introText('go_to_selection_button'),()=>start('test')),button(introText('know_what_i_want_button'),()=>start('query'),false));
       return;
     }
     if(loading){status.textContent='Проверяем вход…';return}
@@ -33,7 +51,7 @@
       try{
         loading=true;welcome();
         await request('/api/consent/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accepted:true,document_version:config.document_version})});
-        await hydrate();allowed=true;loading=false;go('home');
+        await hydrate();allowed=true;loading=false;introSeen=false;render();
       }catch{error='Не удалось сохранить согласие. Повторите попытку; если документы изменились, мы загрузим новую версию.';loading=false;welcome()}
     }));
   }
@@ -96,9 +114,13 @@
   window.addEventListener('online',sync);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   render=function(){
-    if((live&&!allowed)||(!live&&!demoStarted)){welcome();return}
+    if((live&&!allowed)||!introSeen||replayIntro){welcome();return}
     if(live){window.SovaApi.ready=true;window.dispatchEvent(new CustomEvent('sova-ready',{detail:config}));}
     originalRender();
+    if(screen==='profile'){
+      const again=button('Знакомство с 143',()=>{replayIntro=true;render();app.querySelector('h2')?.focus()},false);
+      again.id='replay-intro';app.querySelector('section')?.append(again);
+    }
     if(live){const p=document.createElement('p');p.id='sync-status';p.className='sync-status';p.setAttribute('role','status');p.textContent=syncNote;app.prepend(p)}
     if(screen==='chat'&&config?.manager_username){
       const username=config.manager_username.replace(/^@/,'');
