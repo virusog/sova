@@ -12,6 +12,9 @@ class Command(BaseCommand):
             webhook=api('getWebhookInfo')
             if webhook.get('url'):raise CommandError('Webhook is active. Nothing changed; inspect the existing bot first.')
             api('setChatMenuButton',menu_button={'type':'web_app','text':'Подобрать украшения','web_app':{'url':settings.MINI_APP_URL}})
+            menu=api('getChatMenuButton')
+            if menu.get('type')!='web_app' or menu.get('web_app',{}).get('url')!=settings.MINI_APP_URL:
+                raise CommandError('Telegram accepted the change but did not confirm the app menu. Check Main Mini App / Menu Button in BotFather. No polling started.')
             self.stdout.write('Кнопка приложения настроена: @'+info['username'])
             self.stdout.write('BOT_USERNAME='+info['username'])
             self.stdout.write('Main Mini App включается владельцем в BotFather отдельно.')

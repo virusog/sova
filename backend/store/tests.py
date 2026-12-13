@@ -102,6 +102,12 @@ class FlowTests(TestCase):
         self.assertEqual(api.call_count,2)
     @patch('store.management.commands.setupbot.api')
     def test_setup_menu(self,api):
-        api.side_effect=[{'username':'example_test_bot'},{'url':''},True]
+        api.side_effect=[{'username':'example_test_bot'},{'url':''},True,{'type':'web_app','web_app':{'url':'https://virusog.github.io/sova/'}}]
         call_command('setupbot')
-        self.assertEqual(api.call_args.args[0],'setChatMenuButton')
+        self.assertEqual(api.call_args.args[0],'getChatMenuButton')
+
+    @patch('store.management.commands.setupbot.api')
+    def test_setup_does_not_claim_success_without_verification(self,api):
+        from django.core.management.base import CommandError
+        api.side_effect=[{'username':'example_test_bot'},{'url':''},True,{'type':'commands'}]
+        with self.assertRaises(CommandError):call_command('setupbot')
