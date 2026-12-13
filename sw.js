@@ -1,5 +1,5 @@
-const CACHE='sova-pwa-v8-universe-landing';
-const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png','./editorial.css','./app-config.js','./onboarding.js','./shop-ui.js','./telegram-app.js','./assets/hero.webp','./assets/mood0.webp','./assets/mood1.webp','./assets/jewel0.webp','./assets/jewel1.webp','./assets/jewel2.webp','./assets/jewel3.webp'];
+const CACHE='sova-pwa-v9-fresh-landing';
+const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png','./editorial.css?v=universe-2','./app-config.js?v=universe-2','./onboarding.js?v=universe-2','./shop-ui.js?v=universe-2','./telegram-app.js?v=universe-2','./assets/hero.webp','./assets/mood0.webp','./assets/mood1.webp','./assets/jewel0.webp','./assets/jewel1.webp','./assets/jewel2.webp','./assets/jewel3.webp'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
 });
@@ -17,5 +17,12 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(!APP_SHELL.some(path=>new URL(path,self.registration.scope).href===url.href))return;
+  if(/\.(js|css)$/.test(url.pathname)){
+    event.respondWith(fetch(new Request(request,{cache:'no-cache'})).then(response=>{
+      if(response.ok){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)));}
+      return response;
+    }).catch(()=>caches.match(request).then(cached=>cached||Response.error())));
+    return;
+  }
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request)));
 });
