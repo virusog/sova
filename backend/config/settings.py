@@ -24,3 +24,6 @@ BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 MINI_APP_URL = os.getenv('MINI_APP_URL', 'https://virusog.github.io/sova/')
 
 BOT_USERNAME = os.getenv('BOT_USERNAME', '').lstrip('@')
+
+# Explicit sandbox only; cannot be accidentally enabled by DEBUG.
+SHOP_SANDBOX = os.getenv('SHOP_SANDBOX', '0') == '1'

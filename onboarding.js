@@ -12,6 +12,7 @@
     b.textContent=label;b.onclick=action;return b;
   }
   function welcome(){
+    if(window.SovaApi)window.SovaApi.ready=false;
     app.innerHTML='<section class="question"><span class="eyebrow">143 — это хороший знак!</span><h2>Украшения, которые откликаются вам</h2><p>Отмечайте понравившиеся стили, цвета, интерьеры и текстуры. По вашим ответам мы предложим украшения. Или опишите, что вы ищете.</p><div id="intro-status" role="status"></div><div class="question-actions" id="intro-actions"></div></section>';
     const status=document.getElementById('intro-status'),actions=document.getElementById('intro-actions');
     if(!live){
@@ -42,6 +43,7 @@
     if(!response.ok)throw Object.assign(new Error(data.code||'request_failed'),{status:response.status,code:data.code});
     return data;
   }
+  window.SovaApi={request, ready:false};
   async function load(){
     loading=true;error='';render();
     try{
@@ -53,7 +55,7 @@
     }catch{error='Не удалось подключиться. Проверьте интернет и попробуйте ещё раз.'}
     loading=false;render();
   }
-  function snapshot(){return {favorites:[...favorites],cart:read('143-cart',{}),votes:state.votes,feedback:state.feedback}}
+  function snapshot(){return {favorites:[...favorites],cart:read('143-cart',{}),votes:state.votes,feedback:state.feedback,session:{order:state.order,index:state.index,done:state.done}}}
   function status(message){
     syncNote=message;
     const label=document.getElementById('sync-status');if(label)label.textContent=message;
@@ -65,7 +67,7 @@
     const data=result.data;
     favorites=new Set(data.favorites||[]);state=fresh();
     state.votes=data.votes||{};state.feedback=data.feedback||{};
-    state.done=Object.keys(state.votes).length>=8;extra=[];write('sova-local-cohort',[]);
+    if(data.session){state.order=data.session.order;state.index=data.session.index;state.done=data.session.done;}else state.done=Object.keys(state.votes).length>=8;extra=[];write('sova-local-cohort',[]);
     window.dispatchEvent(new CustomEvent('sova-hydrate',{detail:{cart:data.cart||{}}}));
     persist();lastSaved=JSON.stringify(snapshot());hydrated=true;
     status('Выбор сохранён в вашем аккаунте');
@@ -95,6 +97,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   render=function(){
     if((live&&!allowed)||(!live&&!demoStarted)){welcome();return}
+    if(live){window.SovaApi.ready=true;window.dispatchEvent(new CustomEvent('sova-ready',{detail:config}));}
     originalRender();
     if(live){const p=document.createElement('p');p.id='sync-status';p.className='sync-status';p.setAttribute('role','status');p.textContent=syncNote;app.prepend(p)}
     if(screen==='chat'&&config?.manager_username){

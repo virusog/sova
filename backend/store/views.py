@@ -1,5 +1,6 @@
 import json, re
 from django.http import JsonResponse
+from django.db import transaction
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
@@ -42,6 +43,7 @@ def consent(request):
     if data.get('accepted') is not True:return JsonResponse({'code':'consent_required'},status=400)
     register(user,ref,s)
     return JsonResponse({'ok':True})
+@transaction.atomic
 def register(user,ref,s):
     ref=ref if re.fullmatch(r'[A-Za-z0-9_-]{1,64}',ref) else ''
     customer,created=Customer.objects.get_or_create(telegram_id=user['id'],defaults={'referral':ref})
@@ -50,6 +52,8 @@ def register(user,ref,s):
     customer.accepted_at=timezone.now()
     customer.document_version=s.document_version
     customer.save()
+    from .shop import attach
+    attach(customer,ref,created)
     return customer
 
 @never_cache
@@ -82,15 +86,26 @@ def selection(request):
             if not changed:return JsonResponse({'code':'conflict','data':record.data,'revision':record.revision},status=409)
         return JsonResponse({'data':record.data,'revision':record.revision})
 def clean_selection(data):
-    if not isinstance(data,dict) or set(data)-{'favorites','cart','votes','feedback'}:raise ValueError()
+    if not isinstance(data,dict) or set(data)-{'favorites','cart','votes','feedback','session'}:raise ValueError()
+    from .models import Product
+    valid_products=set(range(100))|set(Product.objects.values_list('pk',flat=True))
     favorites=data.get('favorites',[])
-    if not isinstance(favorites,list) or len(favorites)>100 or any(type(x) is not int or not 0<=x<100 for x in favorites):raise ValueError()
+    if not isinstance(favorites,list) or len(favorites)>100 or any(type(x) is not int or x not in valid_products for x in favorites):raise ValueError()
     result={'favorites':list(dict.fromkeys(favorites))}
+    if 'session' in data:
+        session=data['session']
+        if not isinstance(session,dict) or set(session)-{'order','index','done'}:raise ValueError()
+        order=session.get('order',[]);index=session.get('index',0);done=session.get('done',False)
+        if not isinstance(order,list) or not 1<=len(order)<=32 or any(type(x) is not int or not 0<=x<32 for x in order) or len(set(order))!=len(order):raise ValueError()
+        if type(index) is not int or not 0<=index<=len(order) or type(done) is not bool:raise ValueError()
+        result['session']={'order':order,'index':index,'done':done}
     for field,limit in [('cart',100),('votes',32),('feedback',100)]:
         values=data.get(field,{})
         if not isinstance(values,dict) or len(values)>limit:raise ValueError()
         for key,value in values.items():
-            if not re.fullmatch(r'0|[1-9][0-9]?',key) or int(key)>=limit or type(value) is not int:raise ValueError()
+            if not re.fullmatch(r'0|[1-9][0-9]{0,9}',key) or type(value) is not int:raise ValueError()
+            if field=='votes' and int(key)>=32:raise ValueError()
+            if field!='votes' and int(key) not in valid_products:raise ValueError()
             if field=='cart' and not 1<=value<=99:raise ValueError()
             if field!='cart' and value not in (-1,0,1):raise ValueError()
         result[field]=values

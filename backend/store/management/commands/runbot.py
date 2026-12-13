@@ -2,7 +2,9 @@ import json, logging, re, time, urllib.request
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from store.models import BotText, Customer
+from store.models import BotText, Customer, Dialogue, Mood, Meme, MoodAnswer
+from store.shop import attach
+from django.utils import timezone
 from store.views import config, documents_ready, register
 log=logging.getLogger(__name__)
 def api(method,**params):
@@ -12,7 +14,10 @@ def api(method,**params):
     return result['result']
 def text(key):return BotText.objects.get(key=key).text
 def send(chat,message,buttons=None):
-    return api('sendMessage',chat_id=chat,text=message,reply_markup={'inline_keyboard':buttons or []})
+    result=api('sendMessage',chat_id=chat,text=message,reply_markup={'inline_keyboard':buttons or []})
+    customer=Customer.objects.filter(telegram_id=chat,accepted_at__isnull=False).first()
+    if customer:Dialogue.objects.create(customer=customer,direction='out',text=message)
+    return result
 def app(mode):
     u=urlsplit(settings.MINI_APP_URL)
     return urlunsplit((u.scheme,u.netloc,u.path,urlencode(dict(parse_qsl(u.query),mode=mode)),u.fragment))
@@ -23,6 +28,22 @@ def handle(update):
     if 'callback_query' in update:
         c=update['callback_query'];api('answerCallbackQuery',callback_query_id=c['id'])
         if not c.get('message') or c['message']['chat']['type']!='private':return
+        customer=Customer.objects.filter(telegram_id=c['from']['id'],document_version=s.document_version,accepted_at__isnull=False).first()
+        action=c.get('data','')
+        if customer and action=='unsubscribe':
+            account=attach(customer);account.newsletter=False;account.save(update_fields=['newsletter'])
+            send(c['message']['chat']['id'],'Рассылка отключена. Её можно снова включить в личном кабинете.');return
+        if customer and action.startswith('mood:'):
+            mood=Mood.objects.filter(pk=action[5:],active=True).first() if action[5:].isdigit() else None
+            if mood:
+                answer,created=MoodAnswer.objects.get_or_create(customer=customer,day=timezone.localdate(),defaults={'mood':mood})
+                if created:
+                    used=MoodAnswer.objects.filter(customer=customer,mood=mood,meme__isnull=False).values_list('meme_id',flat=True)
+                    meme=Meme.objects.filter(mood=mood,active=True).exclude(pk__in=used).first()
+                    if meme:
+                        answer.meme=meme;answer.save(update_fields=['meme'])
+                        api('sendPhoto',chat_id=c['message']['chat']['id'],photo=meme.url)
+            choices(c['message']['chat']['id']);return
         if c.get('data','').startswith('accept:'):
             # Version in callback prevents accepting documents changed since /start.
             _,version,ref=c['data'].split(':',2)
@@ -35,6 +56,12 @@ def handle(update):
     if m.get('chat',{}).get('type')!='private':return
     user=m['from'];chat=m['chat']['id'];message=m.get('text','')
     customer=Customer.objects.filter(telegram_id=user['id'],document_version=s.document_version,accepted_at__isnull=False).first()
+    if customer:
+        Dialogue.objects.create(customer=customer,direction='in',text=message[:4096])
+        if message.startswith('/start') and not MoodAnswer.objects.filter(customer=customer,day=timezone.localdate()).exists():
+            moods=list(Mood.objects.filter(active=True)[:12])
+            if moods:
+                send(chat,'В каком ты сейчас настроении?',[[{'text':m.name,'callback_data':'mood:'+str(m.pk)}] for m in moods]);return
     # The bot is an entry point, not a questionnaire. Consent lives in Mini App.
     ref=message.partition(' ')[2] if message.startswith('/start') else ''
     ref=ref if re.fullmatch(r'[A-Za-z0-9_-]{1,40}',ref) else ''
