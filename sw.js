@@ -1,5 +1,5 @@
-const CACHE='sova-pwa-v4-onboarding';
-const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png','./editorial.css','./app-config.js','./onboarding.js','./assets/hero.webp','./assets/mood0.webp','./assets/mood1.webp','./assets/jewel0.webp','./assets/jewel1.webp','./assets/jewel2.webp','./assets/jewel3.webp'];
+const CACHE='sova-pwa-v5-telegram';
+const APP_SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./brand-logo.png','./editorial.css','./app-config.js','./onboarding.js','./telegram-app.js','./assets/hero.webp','./assets/mood0.webp','./assets/mood1.webp','./assets/jewel0.webp','./assets/jewel1.webp','./assets/jewel2.webp','./assets/jewel3.webp'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));
 });

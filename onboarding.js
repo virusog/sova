@@ -4,6 +4,7 @@
   const apiBase=window.SOVA_CONFIG?.apiBase;
   const live=typeof apiBase==='string';
   let config=null, allowed=!live, loading=live, error='';
+  let revision=0, syncing=false, hydrated=false, timer, lastSaved='', syncNote='';
   let demoStarted=read('143-intro-seen',false);
   const tg=window.Telegram?.WebApp;
   function button(label,action,primary=true){
@@ -31,7 +32,7 @@
       try{
         loading=true;welcome();
         await request('/api/consent/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accepted:true,document_version:config.document_version})});
-        allowed=true;loading=false;go('home');
+        await hydrate();allowed=true;loading=false;go('home');
       }catch{error='Не удалось сохранить согласие. Повторите попытку; если документы изменились, мы загрузим новую версию.';loading=false;welcome()}
     }));
   }
@@ -46,15 +47,56 @@
     try{
       config=await request('/api/config/');
       if(tg?.initData){
-        try{await request('/api/me/');allowed=true}
+        try{await request('/api/me/');await hydrate();allowed=true}
         catch(e){if(e.code!=='consent_required')throw e}
       }
     }catch{error='Не удалось подключиться. Проверьте интернет и попробуйте ещё раз.'}
     loading=false;render();
   }
+  function snapshot(){return {favorites:[...favorites],cart:read('143-cart',{}),votes:state.votes,feedback:state.feedback}}
+  function status(message){
+    syncNote=message;
+    const label=document.getElementById('sync-status');if(label)label.textContent=message;
+  }
+  async function hydrate(){
+    const result=await request('/api/selection/');
+    revision=result.revision;
+    // Server owns cross-device selections. Never import another Telegram account's local cache.
+    const data=result.data;
+    favorites=new Set(data.favorites||[]);state=fresh();
+    state.votes=data.votes||{};state.feedback=data.feedback||{};
+    state.done=Object.keys(state.votes).length>=8;extra=[];write('sova-local-cohort',[]);
+    window.dispatchEvent(new CustomEvent('sova-hydrate',{detail:{cart:data.cart||{}}}));
+    persist();lastSaved=JSON.stringify(snapshot());hydrated=true;
+    status('Выбор сохранён в вашем аккаунте');
+  }
+  async function sync(){
+    if(!live||!allowed||!hydrated||syncing)return;
+    const data=snapshot(),encoded=JSON.stringify(data);
+    if(encoded===lastSaved)return;
+    syncing=true;status('Сохраняем выбор…');
+    try{
+      const result=await request('/api/selection/',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data,revision})});
+      revision=result.revision;lastSaved=encoded;status('Выбор сохранён в вашем аккаунте');
+    }catch(e){
+      if(e.code==='conflict'){
+        // No silent overwrite of another device. Stop saving until explicit reload.
+        hydrated=false;status('Выбор изменён на другом устройстве. Переоткройте приложение для загрузки актуальной версии.');
+      }else if(e.status===401||e.status===403){
+        hydrated=false;allowed=false;status('Переоткройте приложение для входа.');error='Вход истёк или документы обновились. Переоткройте приложение из Telegram.';render();
+      }else status('Не удалось сохранить. Выбор остался на этом устройстве; попробуем при восстановлении связи.');
+    }finally{
+      syncing=false;
+      if(lastSaved!==JSON.stringify(snapshot())&&hydrated&&syncNote==='Выбор сохранён в вашем аккаунте')timer=setTimeout(sync,600);
+    }
+  }
+  window.addEventListener('sova-change',()=>{clearTimeout(timer);timer=setTimeout(sync,600)});
+  window.addEventListener('online',sync);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   render=function(){
     if((live&&!allowed)||(!live&&!demoStarted)){welcome();return}
     originalRender();
+    if(live){const p=document.createElement('p');p.id='sync-status';p.className='sync-status';p.setAttribute('role','status');p.textContent=syncNote;app.prepend(p)}
     if(screen==='chat'&&config?.manager_username){
       const username=config.manager_username.replace(/^@/,'');
       if(/^[A-Za-z0-9_]{5,32}$/.test(username)){

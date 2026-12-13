@@ -34,3 +34,8 @@ class Customer(models.Model):
         verbose_name = 'пользователь Telegram'
         verbose_name_plural = 'Пользователи Telegram'
     def __str__(self): return str(self.telegram_id)
+class Selection(models.Model):
+    customer = models.OneToOneField(Customer,on_delete=models.CASCADE,related_name='selection')
+    data = models.JSONField(default=dict)
+    revision = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)

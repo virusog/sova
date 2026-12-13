@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from .auth import validate
 from .models import BotSettings, BotText, Customer
 
@@ -18,6 +19,7 @@ def accepted(user,s):
 def configuration(request):
     s=config()
     return JsonResponse({'privacy_url':s.privacy_url,'consent_url':s.consent_url,'document_version':s.document_version,'manager_username':s.manager_username,'texts':dict(BotText.objects.values_list('key','text'))})
+@never_cache
 @require_GET
 def me(request):
     try: user,_=identity(request)
@@ -26,6 +28,7 @@ def me(request):
     if not customer:return JsonResponse({'code':'consent_required'},status=403)
     return JsonResponse({'first_name':customer.first_name,'referral':customer.referral,'document_version':customer.document_version})
 # This endpoint authenticates the Telegram HMAC, never cookie/session authentication.
+@never_cache
 @csrf_exempt
 @require_POST
 def consent(request):
@@ -48,3 +51,47 @@ def register(user,ref,s):
     customer.document_version=s.document_version
     customer.save()
     return customer
+
+@never_cache
+@csrf_exempt
+def selection(request):
+    if request.method not in ('GET','PUT'):
+        response=JsonResponse({'code':'method_not_allowed'},status=405)
+        response['Allow']='GET, PUT'
+        return response
+    try:user,_=identity(request)
+    except (ValueError,KeyError,TypeError):return JsonResponse({'code':'invalid_auth'},status=401)
+    customer=accepted(user,config())
+    if not customer:return JsonResponse({'code':'consent_required'},status=403)
+    from .models import Selection
+    from django.db import transaction
+    with transaction.atomic():
+        record,_=Selection.objects.get_or_create(customer=customer)
+        record=Selection.objects.select_for_update().get(pk=record.pk)
+        if request.method=='PUT':
+            if len(request.body)>16384:return JsonResponse({'code':'payload_too_large'},status=413)
+            try:
+                body=json.loads(request.body)
+                data=clean_selection(body['data'])
+                revision=body['revision']
+                if type(revision) is not int:raise ValueError()
+            except (ValueError,TypeError,KeyError):return JsonResponse({'code':'invalid_selection'},status=400)
+            if revision!=record.revision:return JsonResponse({'code':'conflict','data':record.data,'revision':record.revision},status=409)
+            changed=Selection.objects.filter(pk=record.pk,revision=revision).update(data=data,revision=revision+1,updated_at=timezone.now())
+            record.refresh_from_db()
+            if not changed:return JsonResponse({'code':'conflict','data':record.data,'revision':record.revision},status=409)
+        return JsonResponse({'data':record.data,'revision':record.revision})
+def clean_selection(data):
+    if not isinstance(data,dict) or set(data)-{'favorites','cart','votes','feedback'}:raise ValueError()
+    favorites=data.get('favorites',[])
+    if not isinstance(favorites,list) or len(favorites)>100 or any(type(x) is not int or not 0<=x<100 for x in favorites):raise ValueError()
+    result={'favorites':list(dict.fromkeys(favorites))}
+    for field,limit in [('cart',100),('votes',32),('feedback',100)]:
+        values=data.get(field,{})
+        if not isinstance(values,dict) or len(values)>limit:raise ValueError()
+        for key,value in values.items():
+            if not re.fullmatch(r'0|[1-9][0-9]?',key) or int(key)>=limit or type(value) is not int:raise ValueError()
+            if field=='cart' and not 1<=value<=99:raise ValueError()
+            if field!='cart' and value not in (-1,0,1):raise ValueError()
+        result[field]=values
+    return result

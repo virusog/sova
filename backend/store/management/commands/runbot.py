@@ -35,17 +35,16 @@ def handle(update):
     if m.get('chat',{}).get('type')!='private':return
     user=m['from'];chat=m['chat']['id'];message=m.get('text','')
     customer=Customer.objects.filter(telegram_id=user['id'],document_version=s.document_version,accepted_at__isnull=False).first()
-    if customer:choices(chat);return
-    if not message.startswith('/start'):
-        send(chat,text('accept_reminder'));return
-    if not documents_ready(s):
-        send(chat,'Документы ещё готовятся. Регистрация пока недоступна.');return
-    ref=message.partition(' ')[2]
-    # Telegram callback_data has a 64-byte limit; refuse unsupported versions.
+    # The bot is an entry point, not a questionnaire. Consent lives in Mini App.
+    ref=message.partition(' ')[2] if message.startswith('/start') else ''
     ref=ref if re.fullmatch(r'[A-Za-z0-9_-]{1,40}',ref) else ''
-    callback=f'accept:{s.document_version}:{ref}'
-    if len(callback.encode())>64:raise ValueError('Document version too long for callback')
-    send(chat,text('greeting'),[[{'text':text('privacy_policy'),'url':s.privacy_url}],[{'text':text('personal_data_consent'),'url':s.consent_url}],[{'text':text('accept_button'),'callback_data':callback}]])
+    if settings.BOT_USERNAME:
+        url='https://t.me/'+settings.BOT_USERNAME+'?'+urlencode({'startapp':ref or 'home'})
+        launch={'text':text('go_to_selection_button'),'url':url}
+    else:
+        launch={'text':text('go_to_selection_button'),'web_app':{'url':settings.MINI_APP_URL}}
+    send(chat,text('selection_explanation'),[[launch]])
+
 class Command(BaseCommand):
     help='Один long-poll worker. Запускать только на согласованном сервере РФ.'
     def handle(self,*args,**kwargs):

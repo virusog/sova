@@ -22,3 +22,5 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 BOT_TOKEN = os.getenv('BOT_TOKEN', '')
 MINI_APP_URL = os.getenv('MINI_APP_URL', 'https://virusog.github.io/sova/')
+
+BOT_USERNAME = os.getenv('BOT_USERNAME', '').lstrip('@')

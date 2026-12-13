@@ -56,7 +56,8 @@ class FlowTests(TestCase):
     def test_start_does_not_register_before_consent(self,api):
         handle({'message':{'chat':{'id':123,'type':'private'},'from':{'id':123},'text':'/start ref_test'}})
         self.assertFalse(Customer.objects.exists())
-        self.assertEqual(api.call_args.kwargs['reply_markup']['inline_keyboard'][-1][0]['callback_data'],'accept:1:ref_test')
+        launch=api.call_args.kwargs['reply_markup']['inline_keyboard'][0][0]
+        self.assertIn('web_app',launch)
     @patch('store.management.commands.runbot.api')
     def test_bot_accept_persists(self,api):
         handle({'callback_query':{'id':'test','from':{'id':123,'first_name':'Тест'},'message':{'chat':{'id':123,'type':'private'}},'data':'accept:1:ref_test'}})
@@ -65,3 +66,42 @@ class FlowTests(TestCase):
     def test_bot_stale_consent_rejected(self,api):
         handle({'callback_query':{'id':'test','from':{'id':123},'message':{'chat':{'id':123,'type':'private'}},'data':'accept:old:ref_test'}})
         self.assertFalse(Customer.objects.exists())
+
+    def test_selection_requires_consent(self):
+        self.assertEqual(self.client.get('/api/selection/',**self.auth).status_code,403)
+    def test_selection_roundtrip_and_conflict(self):
+        self.accept()
+        payload={'revision':0,'data':{'favorites':[1,2], 'cart':{'1':2},'votes':{'0':1},'feedback':{'2':-1}}}
+        first=self.client.put('/api/selection/',json.dumps(payload),content_type='application/json',**self.auth)
+        self.assertEqual(first.status_code,200)
+        self.assertEqual(first.json()['revision'],1)
+        self.assertIn('no-store',first['Cache-Control'])
+        self.assertEqual(self.client.get('/api/selection/',**self.auth).json()['data'],payload['data'])
+        self.assertEqual(self.client.put('/api/selection/',json.dumps(payload),content_type='application/json',**self.auth).status_code,409)
+    def test_selection_rejects_invalid_values(self):
+        self.accept()
+        for data in [{'favorites':['<script>']},{'cart':{'1':100}},{'cart':{'100':2}},{'votes':{'32':1}},{'feedback':{'1':True}},{'unexpected':'value'}]:
+            response=self.client.put('/api/selection/',json.dumps({'revision':0,'data':data}),content_type='application/json',**self.auth)
+            self.assertEqual(response.status_code,400)
+    def test_selection_isolated_between_accounts(self):
+        self.accept()
+        other={'HTTP_AUTHORIZATION':'tma '+signed(user=json.dumps({'id':456,'first_name':'Другой'}))}
+        self.client.post('/api/consent/',json.dumps({'accepted':True,'document_version':'1'}),content_type='application/json',**other)
+        self.client.put('/api/selection/',json.dumps({'revision':0,'data':{'favorites':[3]}}),content_type='application/json',**self.auth)
+        self.assertEqual(self.client.get('/api/selection/',**other).json()['data'],{})
+    @override_settings(BOT_USERNAME='example_test_bot')
+    @patch('store.management.commands.runbot.api')
+    def test_referral_opens_main_mini_app(self,api):
+        handle({'message':{'chat':{'id':123,'type':'private'},'from':{'id':123},'text':'/start ref_test'}})
+        self.assertEqual(api.call_args.kwargs['reply_markup']['inline_keyboard'][0][0]['url'],'https://t.me/example_test_bot?startapp=ref_test')
+    @patch('store.management.commands.setupbot.api')
+    def test_setup_refuses_existing_webhook(self,api):
+        from django.core.management.base import CommandError
+        api.side_effect=[{'username':'example_test_bot'},{'url':'https://example.org/webhook'}]
+        with self.assertRaises(CommandError):call_command('setupbot')
+        self.assertEqual(api.call_count,2)
+    @patch('store.management.commands.setupbot.api')
+    def test_setup_menu(self,api):
+        api.side_effect=[{'username':'example_test_bot'},{'url':''},True]
+        call_command('setupbot')
+        self.assertEqual(api.call_args.args[0],'setChatMenuButton')
