@@ -23,20 +23,20 @@
   const introText=key=>config?.texts?.[key]||introDefaults[key];
   function welcome(){
     if(window.SovaApi)window.SovaApi.ready=false;
-    app.innerHTML='<section class="question intro"><span class="eyebrow">143 — это хороший знак!</span><h2 tabindex="-1">Давай знакомиться</h2><div class="intro-messages" aria-label="Приветствие помощника"></div><div id="intro-status" role="status"></div><div class="question-actions" id="intro-actions"></div></section>';
-    const messages=app.querySelector('.intro-messages');
-    for(const key of ['greeting','selection_explanation','selection_options']){
-      // Consent copy is shown only with the actual live documents and consent button.
-      if(key!=='greeting'&&live&&!allowed)continue;
-      const p=document.createElement('p');p.className='intro-message';
-      p.textContent=(key==='greeting'&&(!live||allowed))?introDefaults.greeting:introText(key);
-      messages.append(p);
-    }
+    app.innerHTML='<section class="question intro landing"><img class="landing-logo" src="./brand-logo.png" alt="143 — это хороший знак!"><h1>Приветствуем вас во вселенной 143!</h1><p class="landing-greeting">Выбирайте с удовольствием</p><div class="landing-links" id="intro-actions"></div><div id="intro-status" role="status"></div></section>';
     const status=document.getElementById('intro-status'),actions=document.getElementById('intro-actions');
     if(!live||allowed){
       if(!live)status.innerHTML='<p class="demo-note">Сейчас это демонстрация: каталог вымышленный, покупки недоступны. Предпочтения сохраняются только в этом браузере. Регистрация и сбор согласий ещё не включены.</p>';
       const start=mode=>{introSeen=true;replayIntro=false;write('143-bot-intro-v1',true);write('143-intro-seen',true);go(mode)};
-      actions.append(button(introText('go_to_selection_button'),()=>start('test')),button(introText('know_what_i_want_button'),()=>start('query'),false));
+      const values=button('Познакомимся ближе?',()=>{
+        modalBody.innerHTML='<h2>Познакомимся ближе?</h2><p>143 — это вселенная украшений, вдохновения и маленьких открытий о себе.</p><p>Мы верим: выбирать можно с удовольствием, без спешки и давления. Через образы, настроение и то, что вам близко, вы находите украшения, в которых узнаёте себя.</p><p>Здесь можно исследовать свой вкус, сохранять находки и просто вдохновляться. Не обязательно покупать — важно почувствовать: «Это моё».</p>';
+        modal.setAttribute('aria-label','Смыслы и ценности вселенной 143');modal.showModal();
+      },false);
+      values.id='intro-values';
+      const hint=document.createElement('small');hint.textContent='Смыслы и ценности вселенной 143';values.append(hint);
+      const swipe=button('Подобрать то, что подойдет именно вам',()=>start('test'),false);swipe.id='intro-swipe';
+      const query=button('Я знаю, что мне нужно',()=>start('query'),false);query.id='intro-query';
+      actions.append(values,swipe,query);
       return;
     }
     if(loading){status.textContent='Проверяем вход…';return}
@@ -114,7 +114,7 @@
   window.addEventListener('online',sync);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
   render=function(){
-    if((live&&!allowed)||!introSeen||replayIntro){welcome();return}
+    if((live&&!allowed)||screen==='home'||!introSeen||replayIntro){welcome();return}
     if(live){window.SovaApi.ready=true;window.dispatchEvent(new CustomEvent('sova-ready',{detail:config}));}
     originalRender();
     if(screen==='profile'){

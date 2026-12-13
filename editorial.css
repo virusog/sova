@@ -12,3 +12,8 @@
 
 /* Bot's first touches, readable as messages without pretending to be a live chat. */
 .intro{margin-inline:auto}.intro-messages{display:grid;gap:12px;margin:22px 0}.intro-message{margin:0;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:0 16px 16px 16px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}.intro-message:last-child{background:#efeae2;border-color:#efeae2}.intro .question-actions{display:grid;gap:12px;margin-top:22px}.intro .demo-note{font-size:12px;line-height:1.6}#replay-intro{display:block;margin-top:24px}
+
+/* First page: brand, greeting and three clear paths. */
+.landing{max-width:640px;text-align:center;padding:12px 0 30px}.landing-logo{display:block;width:min(250px,65%);height:auto;margin:0 auto 30px}.landing h1{font-family:var(--sans);font-size:clamp(24px,4vw,34px);letter-spacing:-.5px;line-height:1.35}.landing-greeting{font-size:18px;margin:10px 0 28px}.landing-links{display:grid;gap:0;text-align:left}.landing-links .secondary{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 28px 20px 0;font-size:18px;font-weight:500;line-height:1.45;position:relative}.landing-links .secondary:last-child{border-bottom:1px solid var(--line)}.landing-links .secondary:after{content:'↗';position:absolute;right:2px;top:20px;color:var(--accent)}.landing-links small{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:5px}.landing .demo-note{text-align:left;margin-top:24px}#modal{max-height:85dvh;overflow:auto}
+
+.landing-links .secondary,.landing-links small{text-transform:none;letter-spacing:normal}

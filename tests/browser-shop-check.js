@@ -1,6 +1,6 @@
 async () => {
   if(location.hostname!=='127.0.0.1')throw new Error('Local synthetic test only');
-  const start=document.querySelector('#intro-actions button');if(start)start.click();
+  const start=document.querySelector('#intro-swipe');if(start)start.click();
   const calls=[];
   const product={id:1,name:'Тестовое кольцо',type:'Кольцо',metal:'Серебро',size:'17',price:10000,discount:0,stock:2,description:'Синтетический каталог',concept:'',photos:[],reviews:[]};
   const profile={sandbox:true,balance:50000,referral_url:'https://t.me/example_test_bot?startapp=r_synthetic',referral_bonus:500,friend_bonus:0,invited:2,bonuses:1000,order_notifications:true,newsletter:true,topup_min:10000,topup_max:100000,ledger:[],orders:[]};
