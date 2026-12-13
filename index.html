@@ -154,4 +154,5 @@ render=function(){if(['cart','checkout','profile','chat','query'].includes(scree
 nav.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab==='catalog'?(state.done?'results':'home'):b.dataset.tab));saveCart();const mode=new URLSearchParams(location.search).get('mode');if(mode==='swipe')go('test');else if(mode==='query')go('query');else render();
 })();
 </script>
+<script src="./app-config.js"></script><script src="./onboarding.js"></script>
 </body></html>

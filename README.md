@@ -1,9 +1,18 @@
 # 143 — это хороший знак!
 
-PWA / Telegram Mini App prototype. Brand: concept #1 from pr_143.pdf. The user-facing demo follows the visual swipe flow, catalog, cart, mock checkout, order history, profile, and support placeholder.
+PWA и Telegram Mini App для подбора украшений. Демо: https://virusog.github.io/sova/
 
-Telegram bot: bot.py, Python standard library only. Run in a private always-on worker with BOT_TOKEN, PRIVACY_URL (approved privacy policy), MINI_APP_URL (optional). Set the BotFather Menu Button to the GitHub Pages URL. No token is stored in this repository. The bot is a demo entry point and does not yet persist consent, user registration, mood, or notifications.
+Свайпы по визуальным образам, локальный подбор, каталог, избранное, корзина, тестовое оформление, история заказов, профиль. Начальный экран объясняет два способа подбора. Визуальный стиль и вымышленные фотографии сохранены. Запрос по описанию разбирается правилами, не ИИ. Покупки не выполняются, реальных пользователей демо не регистрирует.
 
-The free-text query uses local rules, not an AI model. Checkout is entirely simulated, and test orders remain local. Catalog, ratings matrix and product imagery are synthetic. Real warehouse, payments, delivery, admin, support, referrals, notifications and validated Telegram authentication require a backend. No live personal data collection or payment.
+## Серверная часть
 
-Visual identity: original supplied 143 logo, editorial styling, 32 original generated mood images and 100 generated catalog photographs (four groups of 25), plus a bespoke hero campaign image. Images are illustrative of fictional products, not photographs of inventory.
+`backend/` — Django admin, 12 редактируемых текстов, документы, менеджер, пользователи, согласия, реферальные метки, проверка Telegram initData и постоянный бот. `bot.py` — вход в этот же бот, не отдельный процесс с другой логикой.
+
+**На GitHub Pages сервер не запущен.** Для регистрации нужен отдельный согласованный сервер в РФ. Бот не подключён к Telegram без собственного BOT_TOKEN, документы по умолчанию пустые и согласие заблокировано. Готовых паролей нет.
+
+- [Как запустить и передать работу](docs/backend.md)
+- [Что найдено у другого разработчика и что перенесено](docs/reference-audit.md)
+
+Тесты: `DJANGO_SECRET_KEY=local-test .venv/bin/python backend/manage.py test store` после установки `backend/requirements.txt`. Проверка JS: `node --check onboarding.js` и `node --check sw.js`.
+
+Секреты, базы и реальные персональные данные не коммитить. Обновления из main автоматически публикуют статическую демоверсию, но не серверную часть.
